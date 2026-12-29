@@ -1,0 +1,13 @@
+name: qsar-chembl
+channels:
+  - defaults
+dependencies:
+  - scikit-learn
+  - python=3.11
+  - pandas
+  - matplotlib
+  - requests
+  - numpy
+  - rdkit
+  - jupyterlab
+prefix: /opt/miniconda3/envs/qsar-chembl

@@ -7,7 +7,7 @@ import pandas as pd
 from rdkit import Chem, RDLogger
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
-RDLogger.DisableLog("rdApp.*")  
+RDLogger.DisableLog("rdApp.*")
 
 _LARGEST = rdMolStandardize.LargestFragmentChooser()
 _UNCHARGER = rdMolStandardize.Uncharger()
@@ -28,19 +28,19 @@ def standardise_smiles(smiles):
 
 def clean_activities(raw):
     """Clean the raw table and return (compounds, audit)."""
-    steps = []   
+    steps = []
 
     def record(name, frame):
         steps.append({
-            "step": name, 
+            "step": name,
             "rows": len(frame),
-            "compounds": frame["canonical_smiles"].nunique(),       
+            "compounds": frame["canonical_smiles"].nunique(),
         })
 
     df = raw.copy()
     record("raw activities", df)
 
-    df = df[df["standard_relation"] == "="]
+    df = df[df["standard_relation"] == "="].copy()
     record("exact values only", df)
 
     df = df.dropna(subset=["canonical_smiles", "pchembl_value"])

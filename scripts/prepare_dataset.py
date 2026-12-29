@@ -34,7 +34,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-c = pd.read_csv("../data/processed/egfr_pic50.csv")
-rep = c[c["n_measurements"] > 1]
-print(len(rep), rep["pIC50_std"].median())

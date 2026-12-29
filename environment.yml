@@ -10,4 +10,3 @@ dependencies:
   - matplotlib=3.11.2
   - requests=2.34.2
   - jupyterlab=4.7.0
-prefix: /opt/miniconda3/envs/qsar-chembl

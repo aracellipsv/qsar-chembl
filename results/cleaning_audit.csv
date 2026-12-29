@@ -1,0 +1,5 @@
+step,rows,compounds
+raw activities,18123,10407
+exact values only,18123,10407
+parsed by RDKit,18106,10407
+"median per compound, replicate SD <= 1",9803,9803

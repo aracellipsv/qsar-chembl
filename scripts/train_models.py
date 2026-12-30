@@ -15,6 +15,9 @@ Two things this script is built around:
 import sys
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")  # save files, never open a window
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyRegressor
@@ -98,6 +101,69 @@ def main():
     results = pd.DataFrame(rows)
     Path("results").mkdir(exist_ok=True)
     results.to_csv("results/metrics.csv", index=False)
+
+    # --- figures -------------------------------------------------------
+    figures = Path("results/figures")
+    figures.mkdir(parents=True, exist_ok=True)
+    noise = df.loc[df["n_measurements"] > 1, "pIC50_std"].median()
+
+    # 1. distribution of the target
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.hist(y, bins=50, color="#2b6cb0")
+    ax.set_xlabel("pIC50")
+    ax.set_ylabel("Compounds")
+    ax.set_title("EGFR pIC50 in ChEMBL after cleaning", fontsize=10)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(figures / "pic50_distribution.png", dpi=150)
+    plt.close(fig)
+
+    # 2. the same models, scored two ways
+    subset = results[results["model"] != "Dummy (training median)"]
+    labels = (subset["features"] + " / " + subset["model"]).unique()
+    x = np.arange(len(labels))
+    width = 0.38
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for offset, scheme, colour in [(-width / 2, "random 5-fold", "#2b6cb0"),
+                                   (width / 2, "scaffold 5-fold", "#c05621")]:
+        values = subset[subset["split"] == scheme]
+        ax.bar(x + offset, values["RMSE"], width, yerr=values["RMSE_sd"],
+               capsize=3, label=scheme, color=colour)
+    ax.axhline(noise, ls="--", lw=1, color="#1a202c")
+    ax.text(len(labels) - 0.5, noise + 0.02, "experimental noise", ha="right", fontsize=8)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=8)
+    ax.set_ylabel("RMSE (pIC50 log units)")
+    ax.set_title("The same models, scored two ways", fontsize=10)
+    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(figures / "random_vs_scaffold.png", dpi=150)
+    plt.close(fig)
+
+    # 3. predictions on scaffolds the model never saw
+    X = feature_sets["Morgan 2048"]
+    train_idx, test_idx = next(GroupKFold(n_splits=5).split(X, y, groups))
+    held_out = build_models()["Random forest"].fit(X[train_idx], y[train_idx]).predict(X[test_idx])
+
+    fig, ax = plt.subplots(figsize=(5, 5))
+    ax.scatter(y[test_idx], held_out, s=8, alpha=0.3, edgecolor="none", color="#2b6cb0")
+    lo, hi = 3.5, 11.5
+    ax.plot([lo, hi], [lo, hi], color="#1a202c", lw=1)
+    ax.fill_between([lo, hi], [lo - noise, hi - noise], [lo + noise, hi + noise],
+                    color="#1a202c", alpha=0.08,
+                    label=f"+/- {noise:.2f} log units (replicate noise)")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_xlabel("Measured pIC50")
+    ax.set_ylabel("Predicted pIC50")
+    ax.set_title("Random forest on Morgan fingerprints, unseen scaffolds", fontsize=10)
+    ax.legend(loc="upper left", frameon=False, fontsize=8)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(figures / "parity_scaffold_split.png", dpi=150)
+    plt.close(fig)
+
     print(results.to_string(index=False))
 
 

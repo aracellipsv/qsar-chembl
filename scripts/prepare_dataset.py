@@ -12,7 +12,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.data import clean_activities
 
 
-def main():
+def main() -> None:
     raw = pd.read_csv("data/raw/chembl203_ic50_raw.csv")
     compounds, audit = clean_activities(raw)
 

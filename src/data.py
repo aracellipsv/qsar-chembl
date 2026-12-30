@@ -3,6 +3,8 @@
 One row per compound. The target variable is pIC50.
 """
 
+from typing import Optional
+
 import pandas as pd
 from rdkit import Chem, RDLogger
 from rdkit.Chem.MolStandardize import rdMolStandardize
@@ -13,10 +15,16 @@ _LARGEST = rdMolStandardize.LargestFragmentChooser()
 _UNCHARGER = rdMolStandardize.Uncharger()
 
 
-def standardise_smiles(smiles):
+def standardise_smiles(smiles: str) -> Optional[str]:
     """Strip salts and counter-ions, neutralise, canonicalise.
 
-    Returns None when RDKit cannot parse the molecule.
+    Args:
+        smiles: A SMILES string as published in ChEMBL, possibly a salt form.
+
+    Returns:
+        The canonical SMILES of the largest, neutralised fragment, or None
+        when RDKit cannot parse the input. Callers must handle the None: a
+        structure that does not parse has to be dropped, not silently kept.
     """
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -26,8 +34,25 @@ def standardise_smiles(smiles):
     return Chem.MolToSmiles(mol)
 
 
-def clean_activities(raw):
-    """Clean the raw table and return (compounds, audit)."""
+def clean_activities(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Turn one row per measurement into one row per compound.
+
+    Args:
+        raw: The ChEMBL download, one row per reported activity. Needs the
+            columns canonical_smiles, pchembl_value and standard_relation.
+
+    Returns:
+        A pair (compounds, audit).
+
+        compounds has one row per standardised structure, with columns
+        smiles, pIC50 (the median of its measurements), pIC50_std (the
+        spread between replicates, NaN when measured once) and
+        n_measurements.
+
+        audit has one row per cleaning step, with how many rows and how many
+        compounds survived it. It is written to results/ so that the losses
+        are visible rather than buried in the code.
+    """
     steps = []
 
     def record(name, frame):

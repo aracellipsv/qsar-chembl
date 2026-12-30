@@ -13,6 +13,7 @@ Two things this script is built around:
 """
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib
@@ -33,7 +34,14 @@ from src.descriptors import compute_descriptors, morgan_fingerprints
 from src.splits import scaffold_groups
 
 
-def build_models():
+def build_models() -> dict[str, object]:
+    """The three estimators, rebuilt fresh so no fold reuses a fitted model.
+
+    Returns:
+        A mapping from model name to an unfitted scikit-learn estimator. The
+        dummy is not filler: without a baseline there is no way to tell an
+        R2 of 0.49 from a model that has learned nothing.
+    """
     return {
         "Dummy (training median)": DummyRegressor(strategy="median"),
         "Ridge": make_pipeline(StandardScaler(with_mean=False),
@@ -44,7 +52,17 @@ def build_models():
     }
 
 
-def score(y_true, y_pred):
+def score(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
+    """Score one fold.
+
+    Args:
+        y_true: Measured pIC50 values for the held-out compounds.
+        y_pred: Predicted pIC50 values, same length and order.
+
+    Returns:
+        RMSE, MAE and R2. RMSE is in log units, so it can be read against
+        the 0.30 replicate noise floor; R2 cannot.
+    """
     return {
         "RMSE": float(np.sqrt(mean_squared_error(y_true, y_pred))),
         "MAE": float(mean_absolute_error(y_true, y_pred)),
@@ -52,8 +70,30 @@ def score(y_true, y_pred):
     }
 
 
-def cross_validate(model, X, y, splitter, groups=None):
-    """Refit the model on each fold and return the per-fold scores."""
+def cross_validate(
+    model,
+    X: np.ndarray,
+    y: np.ndarray,
+    splitter,
+    groups: Sequence[str] | None = None,
+) -> pd.DataFrame:
+    """Refit the model on each fold and return the per-fold scores.
+
+    Args:
+        model: An unfitted estimator. It is refitted on every fold, so the
+            same object can be reused across folds but not across schemes.
+        X: Feature matrix of shape (n_compounds, n_features).
+        y: Target vector of shape (n_compounds,).
+        splitter: A scikit-learn splitter, KFold or GroupKFold.
+        groups: Scaffold labels for GroupKFold, or None for KFold. KFold
+            rejects a groups argument, which is why it is passed only when
+            it is not None.
+
+    Returns:
+        One row per fold, with the fold index and its RMSE, MAE and R2. The
+        spread across those rows matters as much as the mean: under the
+        scaffold split it triples.
+    """
     folds = []
     split = splitter.split(X, y, groups) if groups is not None else splitter.split(X, y)
     for fold, (train_idx, test_idx) in enumerate(split):
@@ -63,7 +103,7 @@ def cross_validate(model, X, y, splitter, groups=None):
     return pd.DataFrame(folds)
 
 
-def main():
+def main() -> None:
     df = pd.read_csv("data/processed/egfr_pic50.csv")
     smiles = df["smiles"].tolist()
     y = df["pIC50"].to_numpy()

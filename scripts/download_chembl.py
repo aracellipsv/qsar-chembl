@@ -37,8 +37,21 @@ FIELDS = [
 ]
 
 
-def fetch_activities(target, standard_type):
-    """Page through the activity endpoint and return every record."""
+def fetch_activities(target: str, standard_type: str) -> list[dict]:
+    """Page through the activity endpoint and return every record.
+
+    ChEMBL serves at most 1000 records per request, so the offset has to
+    advance on every iteration. Forgetting that does not raise an error: it
+    silently returns the first page over and over.
+
+    Args:
+        target: A ChEMBL target identifier, e.g. "CHEMBL203" for EGFR.
+        standard_type: The activity type to keep, e.g. "IC50".
+
+    Returns:
+        One dict per activity record, with ChEMBL's own field names. Only
+        the fields listed in FIELDS are written to the CSV.
+    """
     params = {
         "target_chembl_id": target,
         "standard_type": standard_type,
@@ -65,8 +78,8 @@ def fetch_activities(target, standard_type):
     return rows
 
 
-def main():
-    parser = argparse.ArgumentParser()
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--target", default="CHEMBL203")
     parser.add_argument("--standard-type", default="IC50")
     args = parser.parse_args()
